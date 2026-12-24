@@ -57,7 +57,7 @@ export function ShopTab({
   const [embedTitle, setEmbedTitle] = useState('');
   const [embedDesc, setEmbedDesc] = useState('');
   const [embedColor, setEmbedColor] = useState('#5865F2');
-  const [embedFooter, setEmbedFooter] = useState('Hytura Shop');
+  const [embedFooter, setEmbedFooter] = useState('CheapVent Shop');
 
   useEffect(() => {
     setDraft(shop);

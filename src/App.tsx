@@ -60,7 +60,7 @@ const EMPTY_STATUS: BotRuntimeStatus = {
 
 const EMPTY_STORE: BotStoreData = {
   prefix: '.',
-  presence: { status: 'online', activityType: 'Playing', activityText: 'Hytura Shop · .help' },
+  presence: { status: 'online', activityType: 'Playing', activityText: 'CheapVent Shop · .help' },
   shop: {
     title: '🛒 Boutique Officielle',
     description: '',
@@ -293,7 +293,7 @@ export default function App() {
             <div className="min-w-0">
               <div className="flex items-center gap-2">
                 <h1 className="text-lg font-bold text-white truncate">
-                  {status.username || 'Hytura BOT (APP)'}
+                  {status.username || 'CheapVent BOT (APP)'}
                 </h1>
                 <span className="text-xs font-bold text-[#5865F2] shrink-0">BOT</span>
                 {status.discriminator && status.discriminator !== '0' && (

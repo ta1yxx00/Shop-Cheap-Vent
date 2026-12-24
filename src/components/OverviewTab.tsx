@@ -321,7 +321,7 @@ export function OverviewTab({
                 type="text"
                 value={draft.activityText}
                 onChange={(e) => setDraft((d) => ({ ...d, activityText: e.target.value }))}
-                placeholder="Ex: Hytura Shop · .help"
+                placeholder="Ex: CheapVent Shop · .help"
                 maxLength={128}
                 className="w-full bg-[#141518] border border-white/[0.08] rounded-lg px-3.5 py-2.5 text-sm text-white placeholder-[#5C626E] focus:outline-none focus:border-[#5865F2]"
               />

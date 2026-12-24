@@ -1,5 +1,5 @@
 {
-  "name": "Hytura Bot Manager",
+  "name": "CheapVent Bot Manager",
   "description": "Tableau de bord et gestion 24/7 pour bot Discord Shop, Tickets, Modération, Giveaways et Logs.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]

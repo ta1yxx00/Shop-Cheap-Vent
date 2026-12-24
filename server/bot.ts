@@ -135,7 +135,21 @@ export class DiscordBotManager {
   private watchdogTimer: NodeJS.Timeout | null = null;
   private presenceSyncTick = 0;
   private ticketPingCooldowns: Map<string, number> = new Map();
+  private processedMessageIds: Map<string, number> = new Map();
+  private processedInteractionIds: Map<string, number> = new Map();
   private sseCallbacks: Set<(event: string, payload: unknown) => void> = new Set();
+
+  private isDuplicateEvent(cache: Map<string, number>, id: string): boolean {
+    const now = Date.now();
+    if (cache.has(id)) return true;
+    cache.set(id, now);
+    if (cache.size > 500) {
+      for (const [k, ts] of cache.entries()) {
+        if (now - ts > 60_000) cache.delete(k);
+      }
+    }
+    return false;
+  }
 
   public onEvent(cb: (event: string, payload: unknown) => void): () => void {
     this.sseCallbacks.add(cb);
@@ -152,19 +166,30 @@ export class DiscordBotManager {
     }
   }
 
+  private sanitizeToken(raw: string | undefined | null): string {
+    if (!raw) return '';
+    return raw
+      .trim()
+      .replace(/^["']+|["']+$/g, '')
+      .replace(/^bot\s+/i, '')
+      .replace(/\s+/g, '');
+  }
+
   public async autoConnectFromEnv(): Promise<void> {
     this.startWatchdog();
-    const envToken = process.env.DISCORD_BOT_TOKEN?.trim();
-    if (envToken) {
-      this.activeToken = envToken;
-      this.manualDisconnect = false;
-      try {
-        await this.connect(envToken);
-      } catch (err) {
-        console.error('Auto-connect from DISCORD_BOT_TOKEN failed:', err);
-        if (!this.manualDisconnect && this.activeToken) {
-          this.scheduleReconnect();
-        }
+    const envToken = this.sanitizeToken(process.env.DISCORD_BOT_TOKEN);
+    if (!envToken) {
+      console.warn('[Bot] DISCORD_BOT_TOKEN absent ou vide.');
+      return;
+    }
+    this.activeToken = envToken;
+    this.manualDisconnect = false;
+    try {
+      await this.connect(envToken);
+    } catch (err) {
+      console.error('Auto-connect from DISCORD_BOT_TOKEN failed:', err);
+      if (!this.manualDisconnect && this.activeToken) {
+        this.scheduleReconnect();
       }
     }
   }
@@ -173,7 +198,7 @@ export class DiscordBotManager {
     if (this.watchdogTimer) return;
     this.watchdogTimer = setInterval(() => {
       if (this.manualDisconnect || this.connecting || this.client?.isReady()) return;
-      const tokenToUse = this.activeToken || process.env.DISCORD_BOT_TOKEN?.trim() || null;
+      const tokenToUse = this.activeToken || this.sanitizeToken(process.env.DISCORD_BOT_TOKEN) || null;
       if (!tokenToUse) return;
       this.activeToken = tokenToUse;
       this.scheduleReconnect();
@@ -182,7 +207,7 @@ export class DiscordBotManager {
 
   public ensureConnected(): void {
     if (this.manualDisconnect || this.connecting || this.client?.isReady()) return;
-    const tokenToUse = this.activeToken || process.env.DISCORD_BOT_TOKEN?.trim() || null;
+    const tokenToUse = this.activeToken || this.sanitizeToken(process.env.DISCORD_BOT_TOKEN) || null;
     if (!tokenToUse) return;
     this.activeToken = tokenToUse;
     this.startWatchdog();
@@ -190,7 +215,7 @@ export class DiscordBotManager {
   }
 
   public async connect(token: string): Promise<BotRuntimeStatus> {
-    const cleanToken = token.trim();
+    const cleanToken = this.sanitizeToken(token);
     if (!cleanToken || cleanToken.length < 20) {
       throw new Error('Token Discord invalide.');
     }
@@ -241,6 +266,7 @@ export class DiscordBotManager {
         this.lastError = null;
         await this.applyPresence(store.get().presence);
         this.startBackgroundLoops();
+        console.log(`[Bot] Connecté en tant que ${client.user?.tag} (${client.guilds.cache.size} serveur(s)).`);
 
         await this.recordLog({
           category: 'system',
@@ -329,14 +355,16 @@ export class DiscordBotManager {
         const msg = err?.message || 'Échec de connexion à Discord.';
         const lower = msg.toLowerCase();
         const isPermanentAuthError =
-          lower.includes('disallowed intents') || lower.includes('invalid token');
+          lower.includes('disallowed intents') ||
+          lower.includes('invalid token') ||
+          lower.includes('invalid authorization header');
 
         if (lower.includes('disallowed intents')) {
           this.lastError =
             'Intents privilégiés désactivés : activez "Message Content Intent" et "Server Members Intent" dans le Discord Developer Portal > Bot.';
           this.activeToken = null;
-        } else if (lower.includes('invalid token')) {
-          this.lastError = 'Token Discord invalide ou révoqué.';
+        } else if (lower.includes('invalid token') || lower.includes('invalid authorization header')) {
+          this.lastError = 'Token Discord invalide ou mal collé (vérifiez qu’il n’a ni guillemets, ni espace, ni retour à la ligne).';
           this.activeToken = null;
         } else {
           this.lastError = `${msg} — Reconnexion automatique en cours...`;
@@ -601,7 +629,7 @@ export class DiscordBotManager {
               }
             )
             .setTimestamp(new Date(logItem.timestamp))
-            .setFooter({ text: `Hytura Logs · ${targetGuild.name}` });
+            .setFooter({ text: `CheapVent Logs · ${targetGuild.name}` });
           ch.send({ embeds: [embed] }).catch(() => {});
         }
       }
@@ -884,7 +912,7 @@ export class DiscordBotManager {
       .setDescription(
         `${shop.description}\n\n💳 **Paiements acceptés :** ${shop.paymentMethods.join(' · ') || 'À définir'}`
       )
-      .setFooter({ text: shop.footer || 'Hytura Shop' })
+      .setFooter({ text: shop.footer || 'CheapVent Shop' })
       .setTimestamp();
 
     if (shop.bannerUrl && /^https?:\/\//i.test(shop.bannerUrl)) {
@@ -955,7 +983,7 @@ export class DiscordBotManager {
           `👤 **Organisé par :** <@${opts.hostId}>\n` +
           `👥 **Participants :** \`0\``
       )
-      .setFooter({ text: 'Hytura Giveaways · Bonne chance !' })
+      .setFooter({ text: 'CheapVent Giveaways · Bonne chance !' })
       .setTimestamp(new Date(endsAt));
 
     const btn = new ButtonBuilder()
@@ -1179,6 +1207,7 @@ export class DiscordBotManager {
 
   private async handleMessage(msg: Message): Promise<void> {
     if (msg.author.bot || !msg.guild) return;
+    if (this.isDuplicateEvent(this.processedMessageIds, msg.id)) return;
     const prefix = store.get().prefix || '.';
     if (!msg.content.startsWith(prefix)) return;
 
@@ -2285,7 +2314,7 @@ export class DiscordBotManager {
           ].join('\n'),
         }
       )
-      .setFooter({ text: 'Hytura Bot · En ligne 24h/24 & 7j/7' })
+      .setFooter({ text: 'CheapVent Bot · En ligne 24h/24 & 7j/7' })
       .setTimestamp();
 
     await msg.reply({ embeds: [embed] });
@@ -2564,6 +2593,7 @@ export class DiscordBotManager {
   // ==================== INTERACTION HANDLER ====================
 
   private async handleInteraction(interaction: Interaction): Promise<void> {
+    if (this.isDuplicateEvent(this.processedInteractionIds, interaction.id)) return;
     if (interaction.isStringSelectMenu()) {
       if (interaction.customId === 'ticket_open_select') {
         await this.handleTicketOpenSelect(interaction);
@@ -3022,7 +3052,7 @@ export class DiscordBotManager {
           `👤 **Organisé par :** <@${gv.hostId}>\n` +
           `👥 **Participants :** \`${gv.participants.length}\``
       )
-      .setFooter({ text: 'Hytura Giveaways · Bonne chance !' })
+      .setFooter({ text: 'CheapVent Giveaways · Bonne chance !' })
       .setTimestamp(new Date(gv.endsAt));
 
     const btn = new ButtonBuilder()

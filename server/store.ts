@@ -69,10 +69,10 @@ export const DEFAULT_STORE: BotStoreData = {
   presence: {
     status: 'online',
     activityType: 'Playing',
-    activityText: 'Hytura Shop · .help',
+    activityText: 'CheapVent Shop · .help',
   },
   shop: {
-    title: '🛒 Boutique Officielle — Hytura Shop',
+    title: '🛒 Boutique Officielle — CheapVent Shop',
     description:
       'Bienvenue dans notre boutique ! Utilisez le menu ci-dessous ou `.prix <article>` pour voir nos offres. Ouvrez un ticket pour commander.',
     color: '#5865F2',
