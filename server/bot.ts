@@ -344,7 +344,10 @@ export class DiscordBotManager {
       });
 
       client.on('interactionCreate', (interaction) => {
-        void this.handleInteraction(interaction).catch((err) => {
+        void this.handleInteraction(interaction).catch((err: any) => {
+          if (err?.code === 40060 || err?.code === 10062) {
+            return;
+          }
           console.error('[Interaction Error]', err);
         });
       });
@@ -2629,7 +2632,9 @@ export class DiscordBotManager {
         return;
       }
       if (interaction.customId === 'ticket_close') {
-        await interaction.reply({ content: '🔒 Fermeture du ticket en cours...', ephemeral: true });
+        if (!interaction.replied && !interaction.deferred) {
+          await interaction.reply({ content: '🔒 Fermeture du ticket en cours...', ephemeral: true });
+        }
         await this.closeTicketChannel(
           interaction.channel as TextChannel,
           interaction.user.tag,
@@ -2639,12 +2644,15 @@ export class DiscordBotManager {
         return;
       }
       if (interaction.customId === 'ticket_transcript') {
+        if (!interaction.replied && !interaction.deferred) {
+          await interaction.deferReply({ ephemeral: true });
+        }
         await this.sendTranscript(
           interaction.channel as TextChannel,
           interaction.user.tag,
           interaction.user.id
         );
-        await interaction.reply({ content: '📄 Transcript envoyé dans les logs !', ephemeral: true });
+        await interaction.editReply({ content: '📄 Transcript envoyé dans les logs !' });
         return;
       }
     }
@@ -3022,13 +3030,16 @@ export class DiscordBotManager {
   }
 
   private async handleGiveawayButton(interaction: any): Promise<void> {
+    if (!interaction.replied && !interaction.deferred) {
+      await interaction.deferReply({ ephemeral: true });
+    }
     const gv = store.get().giveaways.find((g) => g.messageId === interaction.message.id);
     if (!gv) {
-      await interaction.reply({ content: '❌ Giveaway introuvable.', ephemeral: true });
+      await interaction.editReply({ content: '❌ Giveaway introuvable.' });
       return;
     }
     if (gv.ended) {
-      await interaction.reply({ content: '🏁 Ce giveaway est déjà terminé.', ephemeral: true });
+      await interaction.editReply({ content: '🏁 Ce giveaway est déjà terminé.' });
       return;
     }
 
@@ -3066,11 +3077,10 @@ export class DiscordBotManager {
       components: [new ActionRowBuilder<ButtonBuilder>().addComponents(btn)],
     });
 
-    await interaction.reply({
+    await interaction.editReply({
       content: already
         ? '❌ Vous avez retiré votre participation au giveaway.'
         : '🎉 Participation enregistrée ! Bonne chance !',
-      ephemeral: true,
     });
   }
 
